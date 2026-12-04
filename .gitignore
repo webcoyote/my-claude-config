@@ -1,11 +1,2 @@
-.git/
-logs/
-node_modules/
-.build/
-DerivedData/
-.DerivedData/
-.DS_Store
-.claude/settings.local.json
-.env
-.env.*
-*.pyc
+# Scanning directories takes a while!
+*

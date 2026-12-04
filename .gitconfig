@@ -1,96 +1,104 @@
 [user]
-	name = Patrick Wyatt
-	email = pat@codeofhonor.com
+   name = Patrick Wyatt
+   email = pat@codeofhonor.com
 
 # Platform-specific include files
 # https://medium.com/doing-things-right/platform-specific-gitconfigs-and-the-wonderful-includeif-7376cd44994d
 [includeIf "gitdir:/Users/"]
-	path = ~/.dotfiles/gitconfig-osx
+   path = ~/.dotfiles/gitconfig-osx
 [includeIf "gitdir/i:C:/Users/"]
-	path = ~/.dotfiles/gitconfig-windows
+   path = ~/.dotfiles/gitconfig-windows
 [includeIf "gitdir:/home/"]
-	path = ~/.dotfiles/gitconfig-linux
+   path = ~/.dotfiles/gitconfig-linux
 
 # Override settings for work
 [includeIf "gitdir:~/work/"]
-	path = ~/.dotfiles/gituser-omg
+   path = ~/.dotfiles/gituser-omg
 
 # Convert GitHub URLS to use SSH instead of HTTPS to avoid password entry
 # https://blog.scottlowe.org/2023/12/11/automatically-transforming-git-urls/
 ## ===> this seems to be causing problems with Xcode
-#[url "git@github.com:"]
-#   insteadOf = "https://github.com/"
+[url "git@github.com:"]
+   insteadOf = "https://github.com/"
 
 [core]
-	editor = vi
-	eol = lf
-	autocrlf = input
-	safecrlf = warn
-	mergeoptions = --no-ff --no-commit
-	trustctime = false
-	filemode = false
-	pager = delta
-	excludesfile = ~/.dotfiles/gitignore-global
+   editor = vi
+   eol = lf
+   autocrlf = input
+   safecrlf = warn
+   mergeoptions = --no-ff --no-commit
+   trustctime = false
+   filemode = false
+   pager = delta
+   excludesfile = ~/.dotfiles/gitignore-global
 [init]
-	defaultBranch = main
+   defaultBranch = main
 [pull]
-	rebase = true
+   rebase = true
 [push]
-	default = current
+   default = current
 [commit]
-	gpgsign = false
+   gpgsign = false
 [submodule]
-	recurse = true
+   recurse = true
 [rebase]
-	updateRefs = true
+   updateRefs = true
 [branch]
-	autosetuprebase = always
+   autosetuprebase = always
 [rerere]
-	enabled = true
+   enabled = true
 [lfs]
-	concurrenttransfers = 100
+   concurrenttransfers = 100
 [https]
-	postBuffer = 1048576000
+   postBuffer = 1048576000
 [filter "lfs"]
-	clean = git-lfs clean -- %f
-	smudge = git-lfs smudge -- %f
-	process = git-lfs filter-process
-	required = true
+   clean = git-lfs clean -- %f
+   smudge = git-lfs smudge -- %f
+   process = git-lfs filter-process
+   required = true
 [color]
-	ui = true
-	status = always
-	branch = auto
+   ui = true
+   status = always
+   branch = auto
 [alias]
-	alias = ! git config --get-regexp ^alias\\. | sed -e s/^alias\\.// -e s/\\ /\\ =\\ /
-	branches = "!f() {git for-each-ref --format=' %(authorname) %09 %(refname)' --sort=authorname | grep -v 'refs/tags/' ; }; f"
-	# https://stackoverflow.com/a/61315413
-	gone = "!f() { git for-each-ref --format='%(if:equals=[gone])%(upstream:track)%(then)%(refname:short)%(end)' refs/heads | xargs git branch -D; }; f"
-	last = log -1 --stat
-	lo = log --pretty=oneline
-	lol = log --graph --decorate --oneline
-	lola = log --graph --decorate --oneline --all
-	logu = log --pretty=format:'%Cred%h%Creset -%C(yellow)%d%Creset %s %Cgreen(%cr) %C(bold blue)<%an>%Creset'
-	logg = log --pretty=format:'%Cred%h%Creset -%C(yellow)%d%Creset %s %Cgreen(%cr) %C(bold blue)<%an>%Creset' --graph
-	pr = "!f() { if [ $# -lt 1 ]; then echo \"Usage: git pr <id> [<remote>] # assuming <remote>[=origin] is on GitHub\"; else git checkout -q \"$(git rev-parse --verify HEAD)\" && git fetch -fv \"${2:-origin}\" pull/\"$1\"/head:pr/\"$1\" && git checkout pr/\"$1\"; fi; }; f"
-	pushf = push --force-with-lease
+   alias = ! git config --get-regexp ^alias\\. | sed -e s/^alias\\.// -e s/\\ /\\ =\\ /
+   branches = "!f() {git for-each-ref --format=' %(authorname) %09 %(refname)' --sort=authorname | grep -v 'refs/tags/' ; }; f"
+   # https://stackoverflow.com/a/61315413
+   gone = "!f() { git for-each-ref --format='%(if:equals=[gone])%(upstream:track)%(then)%(refname:short)%(end)' refs/heads | xargs git branch -D; }; f"
+   last = log -1 --stat
+   lo = log --pretty=oneline
+   lol = log --graph --decorate --oneline
+   lola = log --graph --decorate --oneline --all
+   logu = log --pretty=format:'%Cred%h%Creset -%C(yellow)%d%Creset %s %Cgreen(%cr) %C(bold blue)<%an>%Creset'
+   logg = log --pretty=format:'%Cred%h%Creset -%C(yellow)%d%Creset %s %Cgreen(%cr) %C(bold blue)<%an>%Creset' --graph
+   pr = "!f() { if [ $# -lt 1 ]; then echo \"Usage: git pr <id> [<remote>] # assuming <remote>[=origin] is on GitHub\"; else git checkout -q \"$(git rev-parse --verify HEAD)\" && git fetch -fv \"${2:-origin}\" pull/\"$1\"/head:pr/\"$1\" && git checkout pr/\"$1\"; fi; }; f"
+   pushf = push --force-with-lease
 [diff]
-	colorMoved = default
+   colorMoved = default
 [merge]
-	conflictstyle = diff3
+   conflictstyle = diff3
 [difftool]
-	prompt = false
+   prompt = false
 [mergetool]
-	keepBackup = false
-	prompt = false
+   keepBackup = false
+   prompt = false
 [difftool "vscode"]
-	cmd = code --reuse-window --wait --diff $LOCAL $REMOTE
+   cmd = code --reuse-window --wait --diff $LOCAL $REMOTE
 [mergetool "vscode"]
-	cmd = code --reuse-window --wait --merge $REMOTE $LOCAL $BASE $MERGED
+   cmd = code --reuse-window --wait --merge $REMOTE $LOCAL $BASE $MERGED
 [interactive]
-	diffFilter = delta --color-only
+   diffFilter = delta --color-only
 [delta]
-	light = false	  # true if you're in a terminal with a light background color
-	navigate = true	# use n and N to move between diff sections
+   light = false    # true if you're in a terminal with a light background color
+   navigate = true   # use n and N to move between diff sections
 [hook "multi-pre-commit"]
-	event = pre-commit
-	command = ~/git-multi-hook/hooks/pre-commit
+    event = pre-commit
+    command = ~/git-multi-hook/hooks/pre-commit
+[hook "multi-post-merge"]
+    event = post-merge
+    command = ~/git-multi-hook/hooks/post-merge
+
+# Allow machine-specific configuration to override these settings (not commited to git)
+
+[include]
+    path = ~/.gitconfig.local
