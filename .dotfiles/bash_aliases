@@ -17,6 +17,13 @@ path_append() {
     fi
 }
 
+# Safety, except for sandboxes
+if [[ -z "${SV_PROFILE:-}" && -z "${SV2_HOST_USER:-}" ]]; then
+    # set -o noclobber -- cmux doesn't like this; they wouldn't accept my PR for it either
+    alias cp='cp -i'
+    alias mv='mv -i'
+fi
+
 # user bin directories
 path_prepend "$HOME/.local/bin"
 path_prepend "$HOME/bin"
@@ -37,28 +44,27 @@ path_append "$HOME/flutter/bin"
 
 # The only reliably cross-platform editor
 export EDITOR=vi
+export GUI_EDITOR="Sublime Text.app"
 
 # No dotnet spying
-DOTNET_CLI_TELEMETRY_OPTOUT=1
+export DOTNET_CLI_TELEMETRY_OPTOUT=1
 
 # Shell history
 export HISTCONTROL=ignoredups:erasedups:ignorespace
 export HISTIGNORE="ls:ll:exit:gst:pu:po:pushd:popd"
 
 # GPG for signing git commits
-export GPG_TTY=$(tty)
+GPG_TTY=$(tty)
+export GPG_TTY
 
 # Make the backspace key work in ghostty
-if [[ "$TERM_PROGRAM" == "ghostty" ]]; then
-    export TERM=xterm-256color
-fi
+#if [[ "$TERM_PROGRAM" == "ghostty" ]]; then
+#    export TERM=xterm-256color
+#fi
 
 # misc aliases
 alias clod="/Users/Shared/sv-pat/personal/sandbox/clodpod/clod --no-graphics"
-#alias sv="/Users/Shared/sv-pat/personal/sandbox/sandvault/sv"
-alias zg='zoxide --basedir "$(git rev-parse --show-toplevel)"'
 alias c=claude
-alias co=codex
 alias d=docker
 alias p=podman
 alias less='less -R'
@@ -71,7 +77,7 @@ h () {
 
 mcd() {
   mkdir -p "$1"
-  cd "$1"
+  cd "$1" || true
 }
 rcd() {
     local dir="$PWD"
@@ -87,9 +93,6 @@ alias cd=pushd
 # vim
 alias vi='nvim'
 alias vim='nvim'
-
-# utilities
-command -v bat   &>/dev/null && alias cat='bat --paging=never'
 
 # ls
 if command -v eza &>/dev/null ; then
@@ -108,9 +111,11 @@ fi
 if [[ "$OSTYPE" == "darwin"* ]]; then
     : # do nothing; the files below don't work
 elif [[ -f "/usr/share/bash-completion/completions/git" ]]; then
+    # shellcheck source=/dev/null
     source "/usr/share/bash-completion/completions/git"
 elif [[ -f "$HOME/completions/git" ]]; then
     # git-bash doesn't have the above git completions file so I copied it from Linux
+    # shellcheck source=/dev/null
     source "$HOME/completions/git"
 fi
 
@@ -118,7 +123,8 @@ fi
 alias ga='git add'
 alias gb='git branch'
 alias ggc='git -c commit.gpgsign=false commit -v'
-alias gco='git checkout'
+alias gre='git restore'
+alias gsw='git switch'
 alias gpp='git pull --prune'
 alias gst='git status -sb | less -RF'
 alias gl='git lola'
@@ -152,6 +158,7 @@ fi
 command -v atuin    &>/dev/null && eval "$(atuin    init "$SHELLNAME")"
 command -v zoxide   &>/dev/null && eval "$(zoxide   init "$SHELLNAME")"
 command -v starship &>/dev/null && eval "$(starship init "$SHELLNAME")"
+command -v bat      &>/dev/null && alias cat=bat
 
 # Per-directory environment variables
 if command -v direnv &>/dev/null ; then
@@ -161,6 +168,7 @@ if command -v direnv &>/dev/null ; then
             # https://github.com/direnv/direnv/issues/343#issuecomment-398868227
             PRECMD="$HOME/bin/fix-windows-path.sh"
             if [[ $"SHELL" == "/bin/zsh" ]] && [[ -f "$PRECMD" ]]; then
+                # shellcheck source=/dev/null
                 precmd() { source "$PRECMD" ; }
             fi
         ;;
@@ -175,27 +183,20 @@ fi
 # Alt-C:  change directory
 if command -v fzf &>/dev/null ; then
     export FZF_DEFAULT_OPTS='--height 80% --layout=reverse --border'
+    # shellcheck source=/dev/null
     [[ -f "$HOME/.fzf.sh" ]] && source "$HOME/.fzf.zsh"
-
-    # https://news.ycombinator.com/item?id=32107654
-    function preview_file() {
-        fzf --preview='less {}' --bind shift-up:preview-page-up,shift-down:preview-page-down
-    }
-    alias pf="preview_file #"
-
-    # https://news.ycombinator.com/item?id=32109120
-    function preview_git_commits () {
-        git log --oneline --decorate --color | \
-            fzf --ansi --preview 'git show $(echo {} | cut -d" " -f1)' \
-            --bind shift-up:preview-page-up,shift-down:preview-page-down
-    }
-    alias pg=preview_git_commits
 fi
 
 # If `fd` is installed then replace Ctrl-T; this is much faster
 if command -v fd &>/dev/null ; then
   export FZF_DEFAULT_COMMAND='fd --type file'
   export FZF_CTRL_T_COMMAND="$FZF_DEFAULT_COMMAND"
+fi
+
+if command -v tree-me &>/dev/null ; then
+    # shellcheck source=/dev/null
+    source <(tree-me shellenv)
+    alias t=tree-me
 fi
 
 
@@ -206,19 +207,17 @@ fi
 # [[ -f "$HOME/.dotfiles/ssh-agent" ]] && source "$HOME/.dotfiles/ssh-agent"
 
 
-
-# Safety
-## but not for sandvault
-#set -o noclobber
-#alias cp='cp -i'
-#alias mv='mv -i'
-
-
 ##############
 # My stuff
 ##############
 # For my iOS app build scripts
 export DEVICE_NAME=P13
 
-# For `tree-me`
-export WORKTREE_ROOT="/Users/Shared/sv-pat/worktrees"
+# For my updated tree-me: use a relative path so that worktrees are created
+# inside the .git directory. Do not use the name "worktrees" as that is
+# used by git itself.
+export WORKTREE_ROOT=myworktrees
+
+# Keep backlog-md databases in a separate folder and symlink
+# to avoid nasty surprises when using git clean :(
+export BACKLOGS_DIR="/Users/sandvault/$USER/default/code/backlogs"

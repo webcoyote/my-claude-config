@@ -1,7 +1,9 @@
-/.git/
-/logs/
-/worktrees/
-/node_modules/
+.git/
+logs/
+node_modules/
+.build/
+DerivedData/
+.DerivedData/
 .DS_Store
 .claude/settings.local.json
 .env
