@@ -18,7 +18,7 @@ path_append() {
 }
 
 # Safety, except for sandboxes
-if [[ -z "${SV_HOST_USER:-}" && -z "${SV2_HOST_USER:-}" ]]; then
+if [[ -z "${SV_HOST_USER:-}" ]]; then
     # set -o noclobber -- cmux doesn't like this; they wouldn't accept my PR for it either
     alias cp='cp -i'
     alias mv='mv -i'
