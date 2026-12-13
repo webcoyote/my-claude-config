@@ -11,28 +11,6 @@
   },
   "includeCoAuthoredBy": false,
   "hooks": {
-    "Notification": [
-      {
-        "matcher": "",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "uv run ~/.claude/hooks/alert.py notification"
-          }
-        ]
-      }
-    ],
-    "Stop": [
-      {
-        "matcher": "",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "uv run ~/.claude/hooks/alert.py stop"
-          }
-        ]
-      }
-    ]
   },
   "statusLine": {
     "type": "command",
