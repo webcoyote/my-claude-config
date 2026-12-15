@@ -93,8 +93,10 @@ alias pu=pushd
 alias cd=pushd
 
 # vim
-alias vi='nvim'
-alias vim='nvim'
+if command -v nvim &>/dev/null; then
+    alias vi='nvim'
+    alias vim='nvim'
+fi
 
 # ls
 if command -v eza &>/dev/null ; then
