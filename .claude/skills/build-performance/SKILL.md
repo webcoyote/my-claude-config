@@ -7,7 +7,6 @@ last_updated: 2025-12-07
 apple_platforms: iOS 14+, macOS 11+, iPadOS 14+, tvOS 14+, watchOS 7+, visionOS 1.0+
 xcode_version: Xcode 14+
 wwdc_sessions: [2018-408, 2022-110364]
-disable-model-invocation: true
 ---
 
 # Build Performance Optimization
