@@ -3,7 +3,7 @@
 ##############
 
 # Only allow unique entries in path/fpath
-typeset -U path fpath
+typeset -U path PATH fpath FPATH
 
 # History
 HISTFILE=~/.zsh_history
