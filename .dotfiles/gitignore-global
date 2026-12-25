@@ -1,7 +1,6 @@
 # Env
 .env*
 !.envrc
-!example.env
 
 # Node
 node_modules/
