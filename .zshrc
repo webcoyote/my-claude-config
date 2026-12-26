@@ -13,6 +13,14 @@ setopt share_history hist_ignore_all_dups hist_ignore_space hist_reduce_blanks e
 
 # General options
 setopt interactive_comments auto_cd no_beep
+# cd pushes onto the directory stack, silently and once per dir (`po` walks back)
+setopt auto_pushd pushd_silent pushd_ignore_dups
+
+# Homebrew completions. `brew shellenv` would add this dir, but ~/.profile
+# skips shellenv when brew is already on PATH, and its sh output omits fpath.
+if [[ -n "${HOMEBREW_PREFIX:-}" && -d "$HOMEBREW_PREFIX/share/zsh/site-functions" ]]; then
+    fpath=("$HOMEBREW_PREFIX/share/zsh/site-functions" $fpath)
+fi
 
 # Completion: full (audited) init at most once a day, otherwise use cached dump
 autoload -Uz compinit
@@ -29,6 +37,9 @@ autoload -Uz compinit
     setopt local_options extended_glob
     if [[ -n ~/.zcompdump(#qN.mh+24) ]]; then
         compinit $opt_i
+        # compinit only rewrites the dump when completions changed, so its
+        # mtime would stay old and every later shell would run the full check
+        touch ~/.zcompdump
     else
         compinit $opt_i -C
     fi
@@ -51,26 +62,21 @@ bindkey '^E' end-of-line
 bindkey '^W' backward-kill-word
 bindkey '^?' backward-delete-char   # backspace past where insert mode started
 
-# Is this a virtual machine?
-if [[ "$(sysctl -n kern.hv_vmm_present 2>/dev/null)" == "1" ]]; then
-    # Is a virtual machine: install VM homebrew packages
-    vm_brewfile="$HOME/.dotfiles/VM-Brewfile"
-    if [[ -f "$vm_brewfile" ]] && command -v brew >/dev/null 2>&1; then
-        if ! brew bundle check --no-upgrade --file="$vm_brewfile" >/dev/null 2>&1; then
-            HOMEBREW_NO_ASK=1 brew bundle install --no-upgrade --file="$vm_brewfile" \
-                || echo "WARNING: user Brewfile install failed" >&2
-        fi
-    fi
-    unset vm_brewfile
-elif [[ -z "${SV_SESSION_ID:-}" ]]; then
-    # Not a virtual machine: auto rename cmux workspaces
-    source "$HOME/.dotfiles/rename-workspace.zsh"
+# Not a virtual machine: auto rename cmux workspaces / Rex windows
+# (VM packages are installed by bin/install/vm-brewfile-install, not here).
+# rename-workspace.zsh only acts in those two terminals, so check for them
+# first and fork sysctl only there.
+if [[ -z "${SV_SESSION_ID:-}" ]] \
+    && [[ "${TERM_PROGRAM:-}" == "rex" || "${CMUX_SHELL_INTEGRATION:-0}" == "1" ]] \
+    && [[ "$(sysctl -n kern.hv_vmm_present 2>/dev/null)" != "1" ]]; then
+    [[ -f "$HOME/.dotfiles/rename-workspace.zsh" ]] && source "$HOME/.dotfiles/rename-workspace.zsh"
 fi
 
 # aliases for bash/zsh
 [[ -f "$HOME/.dotfiles/bash_aliases" ]] && source "$HOME/.dotfiles/bash_aliases"
 
-# NPM completions
+# NPM completions: a local file, not in the repo; create it with
+#   npm completion > ~/.dotfiles/npm_completions
 [[ -f "$HOME/.dotfiles/npm_completions" ]] && source "$HOME/.dotfiles/npm_completions"
 
 # Worktrunk completions

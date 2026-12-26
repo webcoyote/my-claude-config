@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Make ~/.gitconfig.local include this OS's ~/.dotfiles/gitconfig-<os>.
+# Git's includeIf has no OS condition, so .gitconfig includes the untracked
+# ~/.gitconfig.local, and this script points that at the platform file.
+# Does nothing when ~/.gitconfig.local already includes a gitconfig-<os> file.
+#   macOS                      -> gitconfig-osx
+#   Linux, WSL                 -> gitconfig-linux
+#   Git Bash, Cygwin, Babun    -> gitconfig-windows
+set -Eeuo pipefail
+trap 'echo >&2 "❌ [${BASH_SOURCE[0]}:$LINENO]: $BASH_COMMAND: exit $?"' ERR
+
+# Work goes in main, called from the last line: bash reads a script as it runs,
+# so editing this file mid-run would otherwise break it.
+main() {
+    local local_config="$HOME/.gitconfig.local" os
+    case "$OSTYPE" in
+        darwin*)        os=osx ;;
+        linux*)         os=linux ;;    # includes WSL
+        msys*|cygwin*)  os=windows ;;  # Git Bash is msys; Babun is Cygwin
+        *) echo >&2 "setup-gitconfig-local: unsupported OS '$OSTYPE'"; exit 1 ;;
+    esac
+
+    if [[ -f "$local_config" ]] && grep -qF '.dotfiles/gitconfig-' "$local_config"; then
+        exit 0
+    fi
+    [[ -f "$HOME/.dotfiles/gitconfig-$os" ]] || { echo >&2 "Missing ~/.dotfiles/gitconfig-$os"; exit 1; }
+
+    # Tilde stays literal: git expands it when reading include.path
+    # shellcheck disable=SC2088
+    git config --file "$local_config" --add include.path "~/.dotfiles/gitconfig-$os"
+}
+
+{ main "$@"; exit $?; }

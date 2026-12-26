@@ -24,13 +24,17 @@ if [[ -z "${SV_HOST_USER:-}" ]]; then
     alias mv='mv -i'
 fi
 
-# user bin directories
+# user bin directories (~/bin is added by ~/.profile)
 path_prepend "$HOME/.local/bin"
-path_prepend "$HOME/bin"
 
 # Use GNU CLI binaries over outdated OSX CLI binaries
-if command -v brew &>/dev/null ; then
-    BREW_PREFIX="$(brew --prefix)"
+# ($HOMEBREW_PREFIX comes from ~/.profile; without it, derive the prefix from
+# brew's path instead of forking the slow `brew --prefix`)
+BREW_PREFIX="${HOMEBREW_PREFIX:-}"
+if [[ -z "$BREW_PREFIX" ]] && BREW_PREFIX="$(command -v brew)"; then
+    BREW_PREFIX="${BREW_PREFIX%/bin/brew}"
+fi
+if [[ -n "$BREW_PREFIX" ]]; then
     path_prepend "$BREW_PREFIX/opt/coreutils/libexec/gnubin"
     path_prepend "$BREW_PREFIX/opt/findutils/libexec/gnubin"
     path_prepend "$BREW_PREFIX/opt/gnu-getopt/bin"
@@ -46,9 +50,6 @@ path_append "$HOME/flutter/bin"
 export EDITOR=vi
 export GUI_EDITOR="Sublime Text.app"
 
-# No dotnet spying
-export DOTNET_CLI_TELEMETRY_OPTOUT=1
-
 # Shell history
 export HISTCONTROL=ignoredups:erasedups:ignorespace
 export HISTIGNORE="ls:ll:exit:gst:pu:po:pushd:popd"
@@ -57,13 +58,7 @@ export HISTIGNORE="ls:ll:exit:gst:pu:po:pushd:popd"
 GPG_TTY=$(tty)
 export GPG_TTY
 
-# Make the backspace key work in ghostty
-#if [[ "$TERM_PROGRAM" == "ghostty" ]]; then
-#    export TERM=xterm-256color
-#fi
-
 # misc aliases
-alias clod="/Users/sandvault/pat/default/code/sandbox/clodpod/clod --no-graphics"
 alias c=claude
 alias d=docker
 alias p=podman
@@ -73,24 +68,45 @@ alias sc='sv2 claude'
 
 # Search history
 h () {
-    pattern="${1:-.}"
+    local pattern="${1:-.}"
     atuin history list | rg -i "$pattern"
 }
 
 mcd() {
-  mkdir -p "$1"
-  cd "$1" || true
+    mkdir -p -- "$1" && cd -- "$1"
 }
+# Leave and remove the current (empty) directory. Bypass the auto-push in cd
+# below (zsh: auto_pushd) so the deleted directory isn't left on the stack.
 rcd() {
     local dir="$PWD"
-    cd ..
-    rmdir "$dir"
+    if [[ -n "${ZSH_VERSION:-}" ]]; then
+        setopt local_options no_auto_pushd
+    fi
+    builtin cd .. && rmdir -- "$dir"
 }
 
-# cd
+# cd: every directory change goes onto the directory stack, silently, so
+# `po` walks back. zsh does this with auto_pushd (see .zshrc). In bash, a
+# function lets the cd builtin handle bare `cd`, `cd -`, `cd -P` and errors,
+# then puts the old directory under the top of the stack.
 alias po=popd
 alias pu=pushd
-alias cd=pushd
+unalias cd 2>/dev/null || true  # old alias would break re-sourcing this file
+if [[ -z "${ZSH_VERSION:-}" ]]; then
+    cd() {
+        local old="$PWD" i
+        builtin cd "$@" || return
+        [[ "$PWD" != "$old" ]] || return 0
+        # Like zsh's pushd_ignore_dups: drop older copies of both dirs
+        for (( i = ${#DIRSTACK[@]} - 1; i > 0; i-- )); do
+            case "${DIRSTACK[i]/#\~/$HOME}" in
+                "$PWD"|"$old") builtin popd -n "+$i" >/dev/null ;;
+                *) ;;
+            esac
+        done
+        builtin pushd -n "$old" >/dev/null
+    }
+fi
 
 # vim
 if command -v nvim &>/dev/null; then
@@ -111,26 +127,35 @@ else
     alias ll='ls -al'
 fi
 
-# git
-if [[ "$OSTYPE" == "darwin"* ]]; then
+# git completion (bash only; zsh has its own)
+if [[ -n "${ZSH_VERSION:-}" || "$OSTYPE" == "darwin"* ]]; then
     : # do nothing; the files below don't work
 elif [[ -f "/usr/share/bash-completion/completions/git" ]]; then
     # shellcheck source=/dev/null
     source "/usr/share/bash-completion/completions/git"
-elif [[ -f "$HOME/completions/git" ]]; then
+elif [[ -f "$HOME/.dotfiles/completions/git" ]]; then
     # git-bash doesn't have the above git completions file so I copied it from Linux
     # shellcheck source=/dev/null
-    source "$HOME/completions/git"
+    source "$HOME/.dotfiles/completions/git"
+fi
+
+# Platform git settings: make ~/.gitconfig.local include ~/.dotfiles/gitconfig-<os>.
+# Checked in the shell so the script only runs when the include is missing.
+if [[ ! -f "$HOME/.gitconfig.local" || "$(<"$HOME/.gitconfig.local")" != *".dotfiles/gitconfig-"* ]] \
+    && [[ -f "$HOME/bin/install/setup-gitconfig-local" ]]; then
+    bash "$HOME/bin/install/setup-gitconfig-local"
 fi
 
 # Git aliases
+# ggc/gcmu commit unsigned even where a repo's config or ~/.gitconfig.local turns
+# commit.gpgsign on (.gitconfig leaves it off)
 alias ga='git add'
 alias gb='git branch'
 alias ggc='git -c commit.gpgsign=false commit -v'
 alias gre='git restore'
 alias gsw='git switch'
 alias gpp='git pull --prune'
-alias gst='git status -sb | less -RF'
+alias gst='git -c color.status=always status -sb | less -RF'
 alias gl='git lola --color=always | head -n 18'
 alias glo='git lol'
 alias gla='git lola'
@@ -149,9 +174,7 @@ alias gds='git diff --staged'
 
 # Git completion for aliases
 if type -t __git_complete >&/dev/null ; then
-    __git_complete g __git_main
     __git_complete gb _git_branch
-    __git_complete gco _git_checkout
     __git_complete gt _git_difftool
     __git_complete gts _git_difftool
     __git_complete gd _git_diff
@@ -159,38 +182,28 @@ if type -t __git_complete >&/dev/null ; then
     __git_complete tig _git_branch
 fi
 
-# Configure shell history, shell jumping, shell prompt
-[[ "$SHELL" == "/bin/zsh" ]] && SHELLNAME=zsh || SHELLNAME=bash
-command -v atuin    &>/dev/null && eval "$(atuin    init "$SHELLNAME")"
-command -v zoxide   &>/dev/null && eval "$(zoxide   init "$SHELLNAME")"
-command -v starship &>/dev/null && eval "$(starship init "$SHELLNAME")"
-command -v bat      &>/dev/null && alias cat=bat
+# Tools below are set up for the shell that is running this file
+# ($SHELL is the login shell, so it is wrong in a nested shell)
+if [[ -n "${ZSH_VERSION:-}" ]]; then SHELLNAME=zsh; else SHELLNAME=bash; fi
 
-# Per-directory environment variables
-if command -v direnv &>/dev/null ; then
-    case "$OSTYPE" in
-        msys*|cygwin*)
-            # Hackish way to 'fix' path mangling
-            # https://github.com/direnv/direnv/issues/343#issuecomment-398868227
-            PRECMD="$HOME/bin/fix-windows-path.sh"
-            if [[ $"SHELL" == "/bin/zsh" ]] && [[ -f "$PRECMD" ]]; then
-                # shellcheck source=/dev/null
-                precmd() { source "$PRECMD" ; }
-            fi
-        ;;
-    esac
-    eval "$(direnv hook "$SHELLNAME")"
-fi
-
-# fzf: Ctrl-R replacement for Bash
-# https://github.com/junegunn/
-# Ctrl-R: search histroy
+# fzf key bindings: https://github.com/junegunn/fzf
 # Ctrl-T: search files
 # Alt-C:  change directory
+# Ctrl-R: search history (atuin, set up below, takes it over when installed)
 if command -v fzf &>/dev/null ; then
     export FZF_DEFAULT_OPTS='--height 80% --layout=reverse --border'
-    # shellcheck source=/dev/null
-    [[ -f "$HOME/.fzf.sh" ]] && source "$HOME/.fzf.zsh"
+    # fzf 0.48+ prints its key bindings and completion; older installs
+    # write them to ~/.fzf.bash / ~/.fzf.zsh. zsh without a terminal
+    # (zsh -i -c ... < /dev/null) can't load the key bindings, so skip them.
+    if [[ "$SHELLNAME" == zsh && ! -t 0 ]]; then
+        :
+    elif fzf_init="$(fzf --"$SHELLNAME" 2>/dev/null)" ; then
+        eval "$fzf_init"
+    elif [[ -f "$HOME/.fzf.$SHELLNAME" ]]; then
+        # shellcheck source=/dev/null
+        source "$HOME/.fzf.$SHELLNAME"
+    fi
+    unset fzf_init
 fi
 
 # If `fd` is installed then replace Ctrl-T; this is much faster
@@ -199,20 +212,66 @@ if command -v fd &>/dev/null ; then
   export FZF_CTRL_T_COMMAND="$FZF_DEFAULT_COMMAND"
 fi
 
+# Shell history, shell jumping, shell prompt
+command -v atuin    &>/dev/null && eval "$(atuin    init "$SHELLNAME")"
+command -v zoxide   &>/dev/null && eval "$(zoxide   init "$SHELLNAME")"
+command -v starship &>/dev/null && eval "$(starship init "$SHELLNAME")"
+command -v bat      &>/dev/null && alias cat=bat
+
+# Ruby versions (shims on PATH; --no-rehash keeps startup fast)
+command -v rbenv    &>/dev/null && eval "$(rbenv init - --no-rehash "$SHELLNAME")"
+
+# Per-directory environment variables
+if command -v direnv &>/dev/null ; then
+    eval "$(direnv hook "$SHELLNAME")"
+    case "$OSTYPE" in
+        msys*|cygwin*)
+            # Hackish way to 'fix' path mangling: convert PATH back after
+            # direnv's prompt hook has run
+            # https://github.com/direnv/direnv/issues/343#issuecomment-398868227
+            if [[ -f "$HOME/bin/fix-windows-path.sh" ]]; then
+                # shellcheck source=/dev/null
+                _fix_windows_path() { source "$HOME/bin/fix-windows-path.sh" ; }
+                if [[ "$SHELLNAME" == zsh ]]; then
+                    autoload -Uz add-zsh-hook
+                    add-zsh-hook precmd _fix_windows_path
+                elif [[ "$(declare -p PROMPT_COMMAND 2>&1)" == "declare -a"* ]]; then
+                    PROMPT_COMMAND+=(_fix_windows_path)
+                else
+                    # shellcheck disable=SC2128,SC2178 # string form, checked above
+                    PROMPT_COMMAND="${PROMPT_COMMAND:+$PROMPT_COMMAND;}_fix_windows_path"
+                fi
+            fi
+        ;;
+        *) ;;
+    esac
+fi
+
 
 ##############
 # SSH
 ##############
-# Avoid password prompt *every* *single* *time* for ssh
+# Avoid password prompt *every* *single* *time* for ssh. Off because macOS
+# (keychain) and desktop Linux run an agent already; enable on hosts without one.
 # [[ -f "$HOME/.dotfiles/ssh-agent" ]] && source "$HOME/.dotfiles/ssh-agent"
 
 
 ##############
 # My stuff
 ##############
-# For my iOS app build scripts
-export DEVICE_NAME=P13
-
-# Keep backlog-md databases in a separate folder and symlink
+# bin/backlog snapshots backlog-md databases to $BACKLOGS_DIR/backlogs/<repo>
 # to avoid nasty surprises when using git clean :(
-export BACKLOGS_DIR="/Users/sandvault/$USER/default/backlogs"
+# Inside a sandvault sandbox, use the profile's shared workspace
+# ($USER there is the sandbox user, not the host user); on the host,
+# set BACKLOGS_DIR in the local file below.
+if [[ -z "${BACKLOGS_DIR:-}" && -n "${SV_WORKSPACE:-}" ]]; then
+    export BACKLOGS_DIR="$SV_WORKSPACE/backlogs"
+fi
+
+# Per-machine settings (paths, aliases, build settings) that don't belong in
+# the repo live in an untracked file, sourced if present. See README.md for
+# an example.
+if [[ -f "$HOME/.config/shell/local.sh" ]]; then
+    # shellcheck source=/dev/null
+    source "$HOME/.config/shell/local.sh"
+fi

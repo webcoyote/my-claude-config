@@ -2,14 +2,9 @@
    name = Patrick Wyatt
    email = pat@codeofhonor.com
 
-# Platform-specific include files
-# https://medium.com/doing-things-right/platform-specific-gitconfigs-and-the-wonderful-includeif-7376cd44994d
-[includeIf "gitdir:/Users/"]
-   path = ~/.dotfiles/gitconfig-osx
-[includeIf "gitdir/i:C:/Users/"]
-   path = ~/.dotfiles/gitconfig-windows
-[includeIf "gitdir:/home/"]
-   path = ~/.dotfiles/gitconfig-linux
+# Platform settings (~/.dotfiles/gitconfig-<os>) are included from ~/.gitconfig.local,
+# written by bin/install/setup-gitconfig-local (run from .dotfiles/bash_aliases), so
+# they apply in every repo and outside repos. Git has no OS condition for includeIf.
 
 # Override settings for work
 [includeIf "gitdir:~/work/"]
@@ -23,13 +18,15 @@
 
 [core]
    editor = vi
-   eol = lf
+   # Convert CRLF to LF on commit, never on checkout. (core.eol is ignored while
+   # autocrlf is set, so it is not set here.)
    autocrlf = input
    safecrlf = warn
-   mergeoptions = --no-ff --no-commit
    trustctime = false
-   filemode = false
-   pager = delta
+   # core.filemode is not set: git init/clone probe the filesystem and write it
+   # into each repo's own config, so a global value only hid chmod +x changes.
+   # Uses delta when installed, otherwise less (bin/git-pager)
+   pager = ~/bin/git-pager
    excludesfile = ~/.dotfiles/gitignore-global
 [init]
    defaultBranch = main
@@ -38,19 +35,17 @@
 [push]
    default = current
 [commit]
+   # Git's default, kept explicit. A repo's config or ~/.gitconfig.local can turn
+   # signing on; the ggc/gcmu aliases (bash_aliases) still commit unsigned there.
    gpgsign = false
 [submodule]
    recurse = true
 [rebase]
    updateRefs = true
-[branch]
-   autosetuprebase = always
 [rerere]
    enabled = true
 [lfs]
    concurrenttransfers = 100
-[https]
-   postBuffer = 1048576000
 [filter "lfs"]
    clean = git-lfs clean -- %f
    smudge = git-lfs smudge -- %f
@@ -58,13 +53,15 @@
    required = true
 [color]
    ui = true
-   status = always
    branch = auto
 [alias]
    alias = ! git config --get-regexp ^alias\\. | sed -e s/^alias\\.// -e s/\\ /\\ =\\ /
-   branches = "!f() {git for-each-ref --format=' %(authorname) %09 %(refname)' --sort=authorname | grep -v 'refs/tags/' ; }; f"
-   # https://stackoverflow.com/a/61315413
-   gone = "!f() { git for-each-ref --format='%(if:equals=[gone])%(upstream:track)%(then)%(refname:short)%(end)' refs/heads | xargs git branch -D; }; f"
+   branches = "!f() { git for-each-ref --format=' %(authorname) %09 %(refname)' --sort=authorname refs/heads refs/remotes; }; f"
+   # Delete local branches whose upstream is gone (https://stackoverflow.com/a/61315413).
+   # Uses `git branch -d`, so branches with unmerged work are kept and reported;
+   # `git gone -f` force-deletes them with -D. No xargs: GNU xargs runs the command
+   # even with no input, BSD xargs does not.
+   gone = "!f() { case \"${1-}\" in -f) d=-D ;; '') d=-d ;; *) echo >&2 'usage: git gone [-f]'; return 2 ;; esac; rc=0; for b in $(git for-each-ref --format='%(if:equals=[gone])%(upstream:track)%(then)%(refname:short)%(end)' refs/heads); do git branch \"$d\" \"$b\" || rc=1; done; [ $rc -eq 0 ] || echo >&2 'git gone: kept branches with unmerged work; run git gone -f to delete them'; return $rc; }; f"
    last = log -1 --stat
    lo = log --pretty=oneline
    lol = log --graph --decorate --oneline
@@ -75,28 +72,36 @@
    pushf = push --force-with-lease
 [diff]
    colorMoved = default
+   algorithm = histogram
 [merge]
-   conflictstyle = diff3
+   # Like diff3 (shows the base text), but trims lines both sides share
+   conflictstyle = zdiff3
 [difftool]
    prompt = false
 [mergetool]
    keepBackup = false
    prompt = false
 [difftool "vscode"]
-   cmd = code --reuse-window --wait --diff $LOCAL $REMOTE
+   # Paths quoted for the shell so glob characters (and newlines) in file names
+   # stay one argument; in git config, \" is a literal quote inside "..."
+   cmd = "code --reuse-window --wait --diff \"$LOCAL\" \"$REMOTE\""
 [mergetool "vscode"]
-   cmd = code --reuse-window --wait --merge $REMOTE $LOCAL $BASE $MERGED
+   cmd = "code --reuse-window --wait --merge \"$REMOTE\" \"$LOCAL\" \"$BASE\" \"$MERGED\""
 [interactive]
-   diffFilter = delta --color-only
+   # Uses delta when installed, otherwise passes the diff through unchanged
+   diffFilter = ~/bin/git-pager --color-only
 [delta]
    light = false    # true if you're in a terminal with a light background color
    navigate = true   # use n and N to move between diff sections
+# Hooks from the git-multi-hook repo (~/git-multi-hook).
+# Optional: each hook is skipped when the clone is missing. Git appends the hook's
+# arguments to the command, so they reach the hook as "$@" after the "-" ($0).
 [hook "multi-pre-commit"]
     event = pre-commit
-    command = ~/git-multi-hook/hooks/pre-commit
+    command = "sh -c '[ -e ~/git-multi-hook/hooks/pre-commit ] || exit 0; exec ~/git-multi-hook/hooks/pre-commit \"$@\"' -"
 [hook "multi-post-merge"]
     event = post-merge
-    command = ~/git-multi-hook/hooks/post-merge
+    command = "sh -c '[ -e ~/git-multi-hook/hooks/post-merge ] || exit 0; exec ~/git-multi-hook/hooks/post-merge \"$@\"' -"
 
 # Allow machine-specific configuration to override these settings (not commited to git)
 

@@ -1,5 +1,5 @@
 ---
-name: critical-thinker.md
+name: critical-thinker
 description: A deep thinker capable of solving hard problems.
 model: sonnet
 ---
